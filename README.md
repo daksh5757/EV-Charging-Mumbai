@@ -321,6 +321,4 @@ Future Scope
  Scenario-based infrastructure planning
  Cloud deployment
 
-**This is the format I meant.** You can copy the entire block directly into `README.md`.
 
-If you want, I can also **create the complete README.md file for you automatically**, so you don't have to copy/paste this huge thing.
