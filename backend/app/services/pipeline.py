@@ -5,27 +5,34 @@ from app.services.forecasting import ForecastingService
 from app.services.demand_allocation import DemandAllocationService
 from app.services.charging import ChargingService
 from app.services.optimizer import PMedianOptimizer
+from app.services.ranking import RankingService
 
 
 class AnalysisPipeline:
     """
-    Central research pipeline for the Mumbai EV charging analysis.
+    Central research pipeline for Mumbai EV charging analysis.
 
     Research flow:
 
         EV registrations
               ↓
-        Linear regression forecast
+        Linear Regression Forecast
               ↓
-        Ward demand allocation
+        60:40 Ward Demand Allocation
               ↓
-        Existing charging supply
+        Existing Charging Supply
               ↓
-        Grid proximity
+        Grid Proximity
               ↓
-        Ward distance matrix
+        Road Accessibility
+              ↓
+        Ward Distance Matrix
               ↓
         p-Median ILP
+              ↓
+        MCDE Ranking
+              ↓
+        Final Ranked Recommended Sites
     """
 
     # =========================================================
@@ -34,15 +41,26 @@ class AnalysisPipeline:
 
     @staticmethod
     def load_wards():
-        ward_file = settings.RAW_DATA_DIR / "BMC_Wards (1).geojson"
+
+        ward_file = (
+            settings.RAW_DATA_DIR
+            / "BMC_Wards (1).geojson"
+        )
 
         if not ward_file.exists():
-            ward_file = settings.RAW_DATA_DIR / "BMC_Wards.geojson"
 
-        return SpatialService.load_wards(ward_file)
+            ward_file = (
+                settings.RAW_DATA_DIR
+                / "BMC_Wards.geojson"
+            )
+
+        return SpatialService.load_wards(
+            ward_file
+        )
 
     @staticmethod
     def load_substations():
+
         substation_file = (
             settings.RAW_DATA_DIR
             / "mumbai_power_grid_substations_curated.csv"
@@ -54,6 +72,7 @@ class AnalysisPipeline:
 
     @staticmethod
     def load_ev_registrations():
+
         ev_file = (
             settings.RAW_DATA_DIR
             / "mumbai_ev_registrations_2023_2025_clean.csv"
@@ -65,6 +84,7 @@ class AnalysisPipeline:
 
     @staticmethod
     def load_chargers():
+
         charger_file = (
             settings.RAW_DATA_DIR
             / "cleaned_ev_charging_data.csv"
@@ -80,10 +100,6 @@ class AnalysisPipeline:
 
     @classmethod
     def load_base_data(cls):
-        """
-        Load all real source datasets and calculate the
-        spatial features required by the research model.
-        """
 
         wards = cls.load_wards()
 
@@ -104,8 +120,7 @@ class AnalysisPipeline:
             chargers,
         )
 
-        # Distance from each ward centroid to the
-        # nearest power-grid substation
+        # Distance from ward centroid to nearest substation
         grid_distances = (
             SpatialService.calculate_grid_proximity(
                 wards,
@@ -128,10 +143,6 @@ class AnalysisPipeline:
 
     @classmethod
     def run_forecast(cls):
-        """
-        Run the same city-level next-month linear regression
-        used in the original research notebook.
-        """
 
         ev_registrations = cls.load_ev_registrations()
 
@@ -159,10 +170,6 @@ class AnalysisPipeline:
 
     @classmethod
     def run_demand_allocation(cls):
-        """
-        Allocate the forecast citywide demand to the
-        24 BMC wards using the research 60/40 model.
-        """
 
         base_data = cls.load_base_data()
 
@@ -178,38 +185,39 @@ class AnalysisPipeline:
             "substations": base_data["substations"],
             "chargers": base_data["chargers"],
             "ev_registrations": base_data["ev_registrations"],
+
             "predicted_city_demand": (
                 forecast["predicted_city_demand"]
             ),
+
             "historical_months": (
                 forecast["historical_months"]
             ),
+
             "monthly_trend": forecast["monthly_trend"],
         }
 
     # =========================================================
-    # P-MEDIAN OPTIMIZATION
+    # P-MEDIAN OPTIMIZATION + MCDE RANKING
     # =========================================================
 
     @classmethod
     def run_p_median(cls):
         """
-        Run the research p-Median integer linear programming model.
+        Execute the complete location optimization workflow.
 
-        Objective:
+        Stage 1:
+            p-Median selects exactly eight candidate wards.
 
-            demand-weighted ward-to-facility distance
-            +
-            grid proximity penalty
+        Stage 2:
+            MCDE ranks the selected candidate wards.
 
-        Configuration:
-
-            p = 8
-            alpha = 0.05
+        The original p-Median objective and constraints
+        remain unchanged.
         """
 
         # -----------------------------------------------------
-        # Run demand allocation first.
+        # STEP 1: Demand allocation
         # -----------------------------------------------------
 
         demand_data = cls.run_demand_allocation()
@@ -217,10 +225,30 @@ class AnalysisPipeline:
         wards = demand_data["wards"]
 
         # -----------------------------------------------------
-        # Generate the real ward-to-ward distance matrix.
-        #
-        # SpatialService projects the ward geometries into
-        # EPSG:32643 before calculating centroid distances.
+        # STEP 2: Validate MCDE input features
+        # -----------------------------------------------------
+
+        required_ranking_columns = [
+            "predicted_ward_demand",
+            "demand_per_station",
+            "dist_to_grid_m",
+            "road_network_km",
+        ]
+
+        missing_columns = [
+            col
+            for col in required_ranking_columns
+            if col not in wards.columns
+        ]
+
+        if missing_columns:
+            raise ValueError(
+                "Missing MCDE ranking features: "
+                f"{missing_columns}"
+            )
+
+        # -----------------------------------------------------
+        # STEP 3: Generate ward distance matrix
         # -----------------------------------------------------
 
         distance_matrix = (
@@ -230,10 +258,7 @@ class AnalysisPipeline:
         )
 
         # -----------------------------------------------------
-        # Run the existing p-Median optimizer.
-        #
-        # IMPORTANT:
-        # We are using the existing optimizer unchanged.
+        # STEP 4: Run p-Median optimization
         # -----------------------------------------------------
 
         selected_sites, solver_status = (
@@ -244,6 +269,34 @@ class AnalysisPipeline:
                 alpha=settings.GRID_PENALTY_ALPHA,
             )
         )
+
+        # -----------------------------------------------------
+        # STEP 5: Validate selected sites
+        # -----------------------------------------------------
+
+        if selected_sites.empty:
+            raise RuntimeError(
+                "p-Median returned no selected sites."
+            )
+
+        if len(selected_sites) != settings.P_MEDIAN_SITES:
+            raise RuntimeError(
+                f"Expected {settings.P_MEDIAN_SITES} "
+                f"selected sites, but received "
+                f"{len(selected_sites)}."
+            )
+
+        # -----------------------------------------------------
+        # STEP 6: MCDE RANKING
+        # -----------------------------------------------------
+
+        ranked_sites = RankingService.rank_sites(
+            selected_sites
+        )
+
+        # -----------------------------------------------------
+        # STEP 7: Return complete analysis results
+        # -----------------------------------------------------
 
         return {
             "wards": wards,
@@ -274,7 +327,11 @@ class AnalysisPipeline:
 
             "distance_matrix": distance_matrix,
 
+            # Original p-Median output
             "selected_sites": selected_sites,
+
+            # MCDE-ranked output
+            "ranked_sites": ranked_sites,
 
             "solver_status": solver_status,
         }

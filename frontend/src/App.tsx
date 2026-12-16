@@ -163,12 +163,21 @@ function App() {
   const displayMapData = useMemo(() => {
     if (!mapData) return null;
 
+    // The checkbox controls whether the map displays all
+    // filtered ward polygons or only wards containing a
+    // currently visible recommended site.
+    const visibleWards = filters.selectedSitesOnly
+      ? filteredWards.filter((ward) =>
+          filteredSites.some(
+            (site) => site.ward_name === ward.ward_name,
+          ),
+        )
+      : filteredWards;
+
     return {
       ...mapData,
-      wards: filteredWards,
-      recommended_sites: filters.selectedSitesOnly
-        ? filteredSites
-        : filteredSites,
+      wards: visibleWards,
+      recommended_sites: filteredSites,
     };
   }, [mapData, filteredWards, filteredSites, filters.selectedSitesOnly]);
 

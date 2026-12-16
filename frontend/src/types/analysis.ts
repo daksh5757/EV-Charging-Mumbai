@@ -1,16 +1,29 @@
+// =========================================================
+// COORDINATES
+// =========================================================
+
 export interface Coordinate {
   lat: number;
   lng: number;
 }
+
+// =========================================================
+// GEOJSON
+// =========================================================
 
 export interface GeoJSONGeometry {
   type: "Polygon" | "MultiPolygon";
   coordinates: unknown;
 }
 
+// =========================================================
+// WARDS
+// =========================================================
+
 export interface Ward {
   ward_name: string;
   ward_gid?: string;
+
   area_sqkm: number;
   centroid: Coordinate;
 
@@ -26,51 +39,117 @@ export interface Ward {
   geometry: GeoJSONGeometry;
 }
 
+// =========================================================
+// CHARGING STATIONS
+// =========================================================
+
 export interface ChargingStation {
   name: string;
   address: string;
+
   latitude: number;
   longitude: number;
+
   ward_name: string;
 }
+
+// =========================================================
+// SUBSTATIONS
+// =========================================================
 
 export interface Substation {
   substation_name: string;
   utility: string;
   voltage_level_kv: string;
+
   latitude: number;
   longitude: number;
 }
 
-export interface RecommendedSite {
-  ward_name: string;
+// =========================================================
+// MCDE RANKING CRITERIA
+// =========================================================
+
+export interface RankingCriteria {
   predicted_ward_demand: number;
-  num_charging_stations: number;
+  demand_per_station: number;
   dist_to_grid_m: number;
   road_network_km: number;
+}
+
+// =========================================================
+// RECOMMENDED SITES
+// =========================================================
+
+export interface RecommendedSite {
+  ward_name: string;
+
+  predicted_ward_demand: number;
+  num_charging_stations: number;
+  demand_per_station: number;
+
+  dist_to_grid_m: number;
+  road_network_km: number;
+
   facility_index: number;
+
+  // MCDE results
+  rank: number;
+  composite_score: number;
+
+  // Geographic coordinates
   centroid: Coordinate;
 }
+
+// =========================================================
+// ANALYSIS METADATA
+// =========================================================
 
 export interface AnalysisMetadata {
   predicted_city_demand: number;
   historical_months: number;
+
   solver_status: string;
+
   p: number;
+
   wards: number;
   substations: number;
+
   cleaned_charging_records: number;
   mapped_existing_chargers: number;
+
+  // MCDE information
+  mcde_ranking: boolean;
+
+  ranking_criteria: RankingCriteria;
 }
+
+// =========================================================
+// COMPLETE MAP DATA
+// =========================================================
 
 export interface AnalysisMapData {
   status: string;
+
   metadata: AnalysisMetadata;
+
   wards: Ward[];
+
   charging_stations: ChargingStation[];
+
   substations: Substation[];
+
+  // Original p-Median selections
+  selected_sites: RecommendedSite[];
+
+  // MCDE-ranked recommended sites
   recommended_sites: RecommendedSite[];
 }
+
+// =========================================================
+// ANALYSIS SUMMARY
+// =========================================================
 
 export interface AnalysisSummary {
   status: string;
@@ -83,23 +162,36 @@ export interface AnalysisSummary {
   dataset_summary: {
     wards: number;
     substations: number;
+
     cleaned_charging_records: number;
     mapped_existing_chargers: number;
+
     wards_with_existing_chargers: number;
     wards_without_existing_chargers: number;
   };
 }
 
+// =========================================================
+// OPTIMIZATION RESULT
+// =========================================================
+
 export interface OptimizationResult {
   status: string;
+
   solver_status: string;
+
   p: number;
+
+  // Original p-Median output
   selected_sites: RecommendedSite[];
+
+  // MCDE output
+  ranked_sites: RecommendedSite[];
 }
 
-/* -----------------------------
-   Workspace state
------------------------------ */
+// =========================================================
+// WORKSPACE STATE
+// =========================================================
 
 export type MapLayer =
   | "wards"
@@ -116,12 +208,23 @@ export interface LayerVisibility {
   pois: boolean;
 }
 
+// =========================================================
+// ANALYSIS FILTERS
+// =========================================================
+
 export interface AnalysisFilters {
   ward: string;
+
   minimumDemand: number;
+
   minimumDemandPerStation: number;
+
   selectedSitesOnly: boolean;
 }
+
+// =========================================================
+// MAP SELECTION
+// =========================================================
 
 export type SelectionType =
   | "ward"
@@ -133,5 +236,6 @@ export type SelectionType =
 
 export interface MapSelection {
   type: SelectionType;
+
   id: string | null;
 }

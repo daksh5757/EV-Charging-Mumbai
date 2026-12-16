@@ -52,6 +52,14 @@ def root():
         "version": settings.VERSION,
         "status": "running",
         "api": settings.API_PREFIX,
+        "docs": "/docs",
+        "endpoints": [
+            "/health",
+            f"{settings.API_PREFIX}/analysis/health",
+            f"{settings.API_PREFIX}/analysis/summary",
+            f"{settings.API_PREFIX}/analysis/optimization",
+            f"{settings.API_PREFIX}/analysis/map-data",
+        ],
     }
 
 

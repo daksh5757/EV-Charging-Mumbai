@@ -254,17 +254,7 @@ export default function MumbaiMap({
               WARD DISPLAY LABELS
 
               FRONTEND ONLY.
-
-              Backend still uses:
-              C
-              G/S
-              F/N
-              etc.
-
-              User sees:
-              C · Girgaon / Marine Lines
-              G/S · Prabhadevi / Lower Parel
-              etc.
+              Backend still uses original IDs.
           ================================================= */}
 
           {layers.wards &&
@@ -276,9 +266,6 @@ export default function MumbaiMap({
 
                 return (
                   <AdvancedMarker
-                    /*
-                     * ORIGINAL BACKEND CODE
-                     */
                     key={`ward-label-${ward.ward_name}`}
                     position={
                       ward.centroid
@@ -381,6 +368,14 @@ export default function MumbaiMap({
 
           {/* =================================================
               RECOMMENDED SITES
+
+              FIX:
+              Anchor the AdvancedMarker to the centre
+              of the orange dot, rather than the entire
+              dot + label container.
+
+              This prevents the label width from
+              shifting the visible marker.
           ================================================= */}
 
           {layers.recommended_sites &&
@@ -395,9 +390,6 @@ export default function MumbaiMap({
 
                 return (
                   <AdvancedMarker
-                    /*
-                     * ORIGINAL WARD CODE
-                     */
                     key={`site-${site.ward_name}-${index}`}
                     position={
                       site.centroid
@@ -405,6 +397,8 @@ export default function MumbaiMap({
                     title={`Recommended site — ${getWardDisplayName(
                       site.ward_name,
                     )}`}
+                    anchorLeft="-7.5px"
+                    anchorTop="-7.5px"
                     zIndex={100}
                     onClick={() =>
                       onSelectionChange({
