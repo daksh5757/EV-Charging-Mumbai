@@ -5,3 +5,4 @@ shapely
 pydantic-settings
 pytest
 scikit-learn
+uvicorn
