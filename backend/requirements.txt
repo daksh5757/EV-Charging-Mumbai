@@ -7,3 +7,4 @@ pytest
 scikit-learn
 uvicorn
 fastapi
+pulp
