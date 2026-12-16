@@ -1,6 +1,6 @@
 import type { AnalysisMapData } from "./types/analysis";
 
-const API_BASE_URL = "http://localhost:8000/api";
+const API_BASE_URL = "https://ev-charging-mumbai.onrender.com/api";
 
 async function fetchAPI<T>(
   endpoint: string,
