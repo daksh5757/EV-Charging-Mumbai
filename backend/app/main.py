@@ -22,7 +22,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        settings.FRONTEND_ORIGIN,
+        "http://localhost:5173",
+        "https://ev-charging-mumbai-dakshmarathe.netlify.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
